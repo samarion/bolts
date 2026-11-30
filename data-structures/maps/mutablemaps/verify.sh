@@ -12,4 +12,8 @@ stainless-dotty\
  ./src/main/scala/com/mutablemaps/map/MutableLongMap.scala\
  ./src/main/scala/com/mutablemaps/map/MutableHashMap.scala\
  ./src/main/scala/com/mutablemaps/map/MutableMapsInterface.scala\
+ ./src/main/scala/com/mutablemaps/map/LongTrieBits.scala\
+ ./src/main/scala/com/mutablemaps/map/SortedListLemmas.scala\
+ ./src/main/scala/com/mutablemaps/map/LongTrie.scala\
+ ./src/main/scala/com/mutablemaps/map/HashTrieMap.scala\
   --config-file=stainless.conf -Dparallel="$PARALLEL" "$@"
