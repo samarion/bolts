@@ -18,7 +18,8 @@ import SortedListLemmas._
 
 /** A persistent map from `Long` keys, as a trie that reads the keys 4 bits at a time from the top (see
   * `NibbleBits`), with 16 children per node and no path compression. A leaf holds the only key of its position,
-  * at any depth. On keys spread by a good hash, its depth is about log16 of its size: 5 for a million keys.
+  * at any depth. On keys spread by a good hash, its depth is about log16 of its size: leaves are 5 to 6 levels deep for a
+  * million keys. A removal collapses the nodes it leaves empty, but not those left with a single leaf.
   *
   * The specification is `toList`, the strictly sorted list of its bindings, as in `ListLongMap`.
   */
@@ -30,7 +31,10 @@ sealed abstract class NTrie[B] {
 }
 case class NEmpty[B]() extends NTrie[B]
 case class NLeaf[B](key: Long, value: B) extends NTrie[B]
-case class NNode[B](c0: NTrie[B], c1: NTrie[B], c2: NTrie[B], c3: NTrie[B], c4: NTrie[B], c5: NTrie[B], c6: NTrie[B], c7: NTrie[B], c8: NTrie[B], c9: NTrie[B], c10: NTrie[B], c11: NTrie[B], c12: NTrie[B], c13: NTrie[B], c14: NTrie[B], c15: NTrie[B]) extends NTrie[B]
+case class NNode[B](
+    c0: NTrie[B], c1: NTrie[B], c2: NTrie[B], c3: NTrie[B], c4: NTrie[B], c5: NTrie[B], c6: NTrie[B], c7: NTrie[B],
+    c8: NTrie[B], c9: NTrie[B], c10: NTrie[B], c11: NTrie[B], c12: NTrie[B], c13: NTrie[B], c14: NTrie[B], c15: NTrie[B]
+) extends NTrie[B]
 
 object NTrie {
 
@@ -85,7 +89,9 @@ object NTrie {
     NNode(e, e, e, e, e, e, e, e, e, e, e, e, e, e, e, e)
   }
 
-  def isEmptyNode[B](n: NNode[B]): Boolean = n.c0.isEmpty && n.c1.isEmpty && n.c2.isEmpty && n.c3.isEmpty && n.c4.isEmpty && n.c5.isEmpty && n.c6.isEmpty && n.c7.isEmpty && n.c8.isEmpty && n.c9.isEmpty && n.c10.isEmpty && n.c11.isEmpty && n.c12.isEmpty && n.c13.isEmpty && n.c14.isEmpty && n.c15.isEmpty
+  def isEmptyNode[B](n: NNode[B]): Boolean =
+    n.c0.isEmpty && n.c1.isEmpty && n.c2.isEmpty && n.c3.isEmpty && n.c4.isEmpty && n.c5.isEmpty && n.c6.isEmpty && n.c7.isEmpty &&
+    n.c8.isEmpty && n.c9.isEmpty && n.c10.isEmpty && n.c11.isEmpty && n.c12.isEmpty && n.c13.isEmpty && n.c14.isEmpty && n.c15.isEmpty
 
   @ghost
   def lemmaWithChild[B](n: NNode[B], i: Long, c: NTrie[B], j: Long): Unit = {
@@ -95,6 +101,7 @@ object NTrie {
   // ----------- Invariant and model -----------------------------------------
 
   /** Whether `t` holds keys of the position (pre, s) only, at the positions they belong to. */
+  @ghost
   def valid[B](t: NTrie[B], pre: Long, s: Long): Boolean = {
     require(validPos(s))
     decreases(s + 4L)
@@ -492,66 +499,9 @@ object NTrie {
   }.ensuring(res => valid(res, pre, s) &&
     toList(res) == insertStrictlySorted(Cons((k2, v2), Nil[(Long, B)]()), k1, v1))
 
-  def updatedAt[B](t: NTrie[B], k: Long, v: B, @ghost pre: Long, s: Long): NTrie[B] = {
-    require(validPos(s) && aligned(pre, s) && valid(t, pre, s) && inPos(k, pre, s))
-    decreases(s + 4L)
-    ghostExpr(lemmaShape(t, pre, s))
-    t match {
-      case NEmpty() => NLeaf(k, v)
-      case NLeaf(k2, v2) =>
-        if (k == k2) NLeaf(k, v)
-        else split(k, v, k2, v2, pre, s)
-      case n: NNode[B] =>
-        val i = idx(k, s)
-        ghostExpr({
-          lemmaToChild(k, pre, s)
-          lemmaValidChild(n, pre, s, i)
-        })
-        val c2 = updatedAt(child(n, i), k, v, childPre(pre, i, s), s - 4L)
-        val res = withChild(n, i, c2)
-        ghostExpr({
-          lemmaValidWithChild(n, pre, s, i, c2)
-          lemmaChildShaped(n, pre, s, i)
-          lemmaUpdRest(n, c2, pre, s, k, v, 0L)
-          lemmaToListRest(n)
-          lemmaToListRest(res)
-        })
-        res
-    }
-  }.ensuring(res => valid(res, pre, s) && isStrictlySorted(toList(t)) &&
-    toList(res) == insertStrictlySorted(toList(t), k, v))
-
-  def removedAt[B](t: NTrie[B], k: Long, @ghost pre: Long, s: Long): NTrie[B] = {
-    require(validPos(s) && aligned(pre, s) && valid(t, pre, s) && inPos(k, pre, s))
-    decreases(s + 4L)
-    ghostExpr(lemmaShape(t, pre, s))
-    t match {
-      case NEmpty() => t
-      case NLeaf(k2, _) => if (k == k2) NEmpty[B]() else t
-      case n: NNode[B] =>
-        val i = idx(k, s)
-        ghostExpr({
-          lemmaToChild(k, pre, s)
-          lemmaValidChild(n, pre, s, i)
-        })
-        val c2 = removedAt(child(n, i), k, childPre(pre, i, s), s - 4L)
-        val n2 = withChild(n, i, c2)
-        ghostExpr({
-          lemmaValidWithChild(n, pre, s, i, c2)
-          lemmaChildShaped(n, pre, s, i)
-          lemmaRemRest(n, c2, pre, s, k, 0L)
-          lemmaToListRest(n)
-          lemmaToListRest(n2)
-        })
-        if (c2.isEmpty && isEmptyNode(n2)) {
-          ghostExpr(lemmaEmptyNode(n2))
-          NEmpty[B]()
-        } else n2
-    }
-  }.ensuring(res => valid(res, pre, s) && isStrictlySorted(toList(t)) &&
-    toList(res) == removeStrictlySorted(toList(t), k))
-
-  /** The trie where the binding of `k` is set to `f` of its current value, or removed where `f` gives `None`. */
+  /** The bindings `l` once the binding of `k` is set to `f` of its current value, or removed where `f` gives
+    * `None`.
+    */
   @ghost
   def modifiedList[B](l: List[(Long, B)], k: Long, f: Option[B] => Option[B]): List[(Long, B)] = {
     require(isStrictlySorted(l))
@@ -561,7 +511,7 @@ object NTrie {
     }
   }
 
-  /** As `updatedAt` and `removedAt`, in one pass for a change that depends on the current value. */
+  /** Sets the binding of `k` to `f` of its current value, or removes it where `f` gives `None`, in one pass. */
   def modifiedAt[B](t: NTrie[B], k: Long, f: Option[B] => Option[B], @ghost pre: Long, s: Long): NTrie[B] = {
     require(validPos(s) && aligned(pre, s) && valid(t, pre, s) && inPos(k, pre, s))
     decreases(s + 4L)
@@ -622,30 +572,9 @@ object NTrie {
     getAt(t, k, 0L, 60L)
   }.ensuring(res => isStrictlySorted(toList(t)) && res == getValueByKey(toList(t), k))
 
-  def updated[B](t: NTrie[B], k: Long, v: B): NTrie[B] = {
-    require(validRoot(t))
-    ghostExpr(lemmaRoot(k))
-    updatedAt(t, k, v, 0L, 60L)
-  }.ensuring(res => validRoot(res) && isStrictlySorted(toList(t)) &&
-    toList(res) == insertStrictlySorted(toList(t), k, v))
-
-  def removed[B](t: NTrie[B], k: Long): NTrie[B] = {
-    require(validRoot(t))
-    ghostExpr(lemmaRoot(k))
-    removedAt(t, k, 0L, 60L)
-  }.ensuring(res => validRoot(res) && isStrictlySorted(toList(t)) &&
-    toList(res) == removeStrictlySorted(toList(t), k))
-
   def modified[B](t: NTrie[B], k: Long, f: Option[B] => Option[B]): NTrie[B] = {
     require(validRoot(t))
     ghostExpr(lemmaRoot(k))
     modifiedAt(t, k, f, 0L, 60L)
   }.ensuring(res => validRoot(res) && isStrictlySorted(toList(t)) && toList(res) == modifiedList(toList(t), k, f))
-
-  @ghost
-  def lemmaSorted[B](t: NTrie[B]): Unit = {
-    require(validRoot(t))
-    lemmaRoot(0L)
-    lemmaShape(t, 0L, 60L)
-  }.ensuring(_ => isStrictlySorted(toList(t)))
 }

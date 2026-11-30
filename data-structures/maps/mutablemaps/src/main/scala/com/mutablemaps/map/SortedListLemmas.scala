@@ -80,21 +80,6 @@ object SortedListLemmas {
   }.ensuring(_ => getValueByKey(l, k) == None[B]() && removeStrictlySorted(l, k) == l &&
     insertStrictlySorted(l, k, v) == Cons((k, v), l))
 
-  /** A key above the last key of a sorted list. */
-  @ghost
-  def lemmaAbove[B](l: List[(Long, B)], k: Long, v: B): Unit = {
-    require(isStrictlySorted(l) && (l.isEmpty || l.last._1 < k))
-    decreases(l)
-    l match {
-      case Cons(h, t) =>
-        lemmaSortedTail(l)
-        lemmaLastAboveHead(l)
-        lemmaAbove(t, k, v)
-      case Nil() => ()
-    }
-  }.ensuring(_ => getValueByKey(l, k) == None[B]() && removeStrictlySorted(l, k) == l &&
-    insertStrictlySorted(l, k, v) == l ++ Cons((k, v), Nil[(Long, B)]()))
-
   /** A key below the second list only concerns the first. */
   @ghost
   def lemmaLo[B](l1: List[(Long, B)], l2: List[(Long, B)], k: Long, v: B): Unit = {

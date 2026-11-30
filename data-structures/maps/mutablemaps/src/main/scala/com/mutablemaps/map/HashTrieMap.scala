@@ -16,8 +16,10 @@ import stainless.math.wrapping
 import MutableHashMap._
 
 /** A persistent hash map: a trie on the hashes of the keys (`NTrie`), whose leaves hold the bindings of the keys
-  * that share a hash. `empty` mixes the hashes it is given (`MixedHash`), so that the trie stays shallow. Its specification is `map`, the `ListMap` of its bindings, as for `MutableHashMap`, whose
-  * lemmas about buckets it reuses: its trie plays the role of the `LongMap` of buckets.
+  * that share a hash. `empty` mixes the hashes it is given (`MixedHash`), so that the trie stays shallow.
+  *
+  * Its specification is `map`, the `ListMap` of its bindings, as for `MutableHashMap`, whose lemmas about buckets
+  * it reuses: its trie plays the role of the `LongMap` of buckets.
   */
 case class HashTrieMap[K, V](root: NTrie[List[(K, V)]], hashF: Hashable[K]) {
 
@@ -213,7 +215,8 @@ case class HashTrieMap[K, V](root: NTrie[List[(K, V)]], hashF: Hashable[K]) {
 }
 
 /** A hash whose bits are spread by a bijection, the finalizer of MurmurHash3: keys of different hashes keep
-  * different mixed hashes, and nearby hashes get unrelated ones.
+  * different mixed hashes, and nearby hashes get unrelated ones. Only performance depends on it: the map is
+  * correct for any hash.
   */
 case class MixedHash[K](underlying: Hashable[K]) extends Hashable[K] {
   @pure
