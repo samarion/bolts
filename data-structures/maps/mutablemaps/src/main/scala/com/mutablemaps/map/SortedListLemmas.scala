@@ -1,9 +1,18 @@
 package com.mutablemaps.map
 
-import stainless.lang._
 import stainless.annotation._
 import stainless.collection._
 import TupleListOps._
+// BEGIN uncomment for verification ------------------------------------------
+import stainless.lang.StaticChecks._
+import stainless.lang.{ghost => ghostExpr, _}
+import stainless.proof.check
+// END uncomment for verification --------------------------------------------
+// BEGIN imports for benchmarking -------------------------------------------
+// import stainless.lang.{ghost => _, decreases => _, unfold => _, _}
+// import com.stainless.OptimisedChecks.*
+// import Predef.{assert => _, Ensuring => _, require => _}
+// END imports for benchmarking ---------------------------------------------
 
 /** Facts about strictly sorted association lists split at a key, as the lists of the two halves of a trie are. */
 object SortedListLemmas {

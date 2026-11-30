@@ -2,9 +2,16 @@ package com.mutablemaps.map
 
 import stainless.annotation._
 import stainless.collection.{ListMap => ListMapStainless, ListMapLemmas => ListMapLemmasStainless, _}
-import stainless.lang.{ghost => ghostExpr, _}
+// BEGIN uncomment for verification ------------------------------------------
 import stainless.lang.StaticChecks._
+import stainless.lang.{ghost => ghostExpr, _}
 import stainless.proof.check
+// END uncomment for verification --------------------------------------------
+// BEGIN imports for benchmarking -------------------------------------------
+// import stainless.lang.{ghost => _, decreases => _, unfold => _, _}
+// import com.stainless.OptimisedChecks.*
+// import Predef.{assert => _, Ensuring => _, require => _}
+// END imports for benchmarking ---------------------------------------------
 import MutableHashMap._
 
 /** A persistent hash map: a Patricia trie on the hashes of the keys, whose leaves hold the bindings of the keys
@@ -156,7 +163,11 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
     } else {
       val currentBucket = current.get
       val newBucket = removePairForKey(currentBucket, key)
-      val res = HashTrieMap(LongTrie.updated(root, hash, newBucket), hashF)
+      // A bucket left empty is removed from the trie
+      val res = newBucket match {
+        case Nil() => HashTrieMap(LongTrie.removed(root, hash), hashF)
+        case _ => HashTrieMap(LongTrie.updated(root, hash, newBucket), hashF)
+      }
       ghostExpr({
         @ghost val oldMap = map
         @ghost val oldLm = lm
@@ -169,7 +180,14 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         lemmaRemovePairForKeyPreservesHash(currentBucket, key, hash, hashF)
         lemmaChangeOneBucketByAValidOnePreservesForallNoDuplicatesAndHash(oldLm, hash, newBucket, hashF)
         lemmaChangeOneBucketToRemoveAKeyRemoveThisKeyInGenMap(oldLm, hash, newBucket, key, hashF)
-        check(res.lm == oldLm + (hash, newBucket))
+        if (newBucket.isEmpty) {
+          HashTrieMap.lemmaEmptyBucketIsRemoval(oldLm.toList, hash)
+          ListLongMapLemmas.removeValidProp(oldLm, (k, v) => allKeysSameHash(v, k, hashF), hash)
+          check(res.lm == oldLm - hash)
+          check(res.map == extractMap((oldLm + (hash, newBucket)).toList))
+        } else {
+          check(res.lm == oldLm + (hash, newBucket))
+        }
         check(res.map.eq(oldMap - key))
       })
       res
@@ -182,6 +200,25 @@ object HashTrieMap {
   def empty[K, V](hashF: Hashable[K]): HashTrieMap[K, V] = {
     HashTrieMap[K, V](Empty[List[(K, V)]](), hashF)
   }.ensuring(res => res.valid && res.map == ListMap.empty[K, V])
+
+  /** An empty bucket holds no binding, as no bucket. */
+  @ghost
+  def lemmaEmptyBucketIsRemoval[K, V](l: List[(Long, List[(K, V)])], h: Long): Unit = {
+    require(TupleListOps.isStrictlySorted(l) && l.forall((k, v) => noDuplicateKeys(v)))
+    decreases(l)
+    TupleListOps.lemmaInsertStrictlySortedPreservesForall(l, h, Nil[(K, V)](), (k, v) => noDuplicateKeys(v))
+    l match {
+      case Cons(hd, tl) =>
+        if (hd._1 < h) lemmaEmptyBucketIsRemoval(tl, h)
+        else if (hd._1 > h) SortedListLemmas.lemmaBelow(l, h, Nil[(K, V)]())
+      case Nil() => ()
+    }
+  }.ensuring(_ => {
+    val ins = TupleListOps.insertStrictlySorted(l, h, Nil[(K, V)]())
+    val rem = TupleListOps.removeStrictlySorted(l, h)
+    ins.forall((k, v) => noDuplicateKeys(v)) && rem.forall((k, v) => noDuplicateKeys(v)) &&
+    extractMap(ins) == extractMap(rem)
+  })
 
   @ghost
   def lemmaGetContains[B](lm: ListLongMap[B], h: Long): Unit = {
