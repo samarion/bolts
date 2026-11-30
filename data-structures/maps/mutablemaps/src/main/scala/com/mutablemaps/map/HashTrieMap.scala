@@ -212,6 +212,23 @@ case class HashTrieMap[K, V](root: NTrie[List[(K, V)]], hashF: Hashable[K]) {
     })
     res
   }.ensuring(res => res.valid && res.map.eq(map - key))
+
+  /** The bindings, in the order of `map`. */
+  def toList: List[(K, V)] = {
+    require(valid)
+    ghostExpr(HashTrieMap.lemmaExtractMapFlat(NTrie.toList(root), hashF))
+    HashTrieMap.bindingsAt(root, Nil[(K, V)]())
+  }.ensuring(res => res == map.toList)
+
+  /** The number of bindings, in time linear in it. */
+  def size: BigInt = {
+    require(valid)
+    ghostExpr({
+      HashTrieMap.lemmaExtractMapFlat(NTrie.toList(root), hashF)
+      HashTrieMap.lemmaFlatSize(NTrie.toList(root), Nil[(K, V)]())
+    })
+    HashTrieMap.sizeAt(root)
+  }.ensuring(res => res == map.toList.size)
 }
 
 /** A hash whose bits are spread by a bijection, the finalizer of MurmurHash3: keys of different hashes keep
@@ -234,6 +251,236 @@ object MixedHash {
 }
 
 object HashTrieMap {
+
+  // ----------- Iteration -------------------------------------------------------
+
+  /** The bindings of a bucket in reverse order, before `acc`: the order in which `extractMap` adds them. */
+  def revApp[K, V](b: List[(K, V)], acc: List[(K, V)]): List[(K, V)] = {
+    decreases(b)
+    b match {
+      case Cons(p, t) => revApp(t, Cons(p, acc))
+      case Nil() => acc
+    }
+  }
+
+  /** The bindings of buckets, in the order of `extractMap`, before `acc`. */
+  @ghost
+  def flat[K, V](l: List[(Long, List[(K, V)])], acc: List[(K, V)]): List[(K, V)] = {
+    decreases(l)
+    l match {
+      case Cons((_, b), tl) => revApp(b, flat(tl, acc))
+      case Nil() => acc
+    }
+  }
+
+  @ghost
+  def lemmaFlatConcat[K, V](l1: List[(Long, List[(K, V)])], l2: List[(Long, List[(K, V)])], acc: List[(K, V)]): Unit = {
+    decreases(l1)
+    l1 match {
+      case Cons(_, t) => lemmaFlatConcat(t, l2, acc)
+      case Nil() => ()
+    }
+  }.ensuring(_ => flat(l1 ++ l2, acc) == flat(l1, flat(l2, acc)))
+
+  /** The bindings of the buckets of `t`, before `acc`. */
+  def bindingsAt[K, V](t: NTrie[List[(K, V)]], acc: List[(K, V)]): List[(K, V)] = {
+    t match {
+      case NEmpty() => acc
+      case NLeaf(_, b) => revApp(b, acc)
+      case n: NNode[List[(K, V)]] =>
+      val r15 = bindingsAt(n.c15, acc)
+      val r14 = bindingsAt(n.c14, r15)
+      val r13 = bindingsAt(n.c13, r14)
+      val r12 = bindingsAt(n.c12, r13)
+      val r11 = bindingsAt(n.c11, r12)
+      val r10 = bindingsAt(n.c10, r11)
+      val r9 = bindingsAt(n.c9, r10)
+      val r8 = bindingsAt(n.c8, r9)
+      val r7 = bindingsAt(n.c7, r8)
+      val r6 = bindingsAt(n.c6, r7)
+      val r5 = bindingsAt(n.c5, r6)
+      val r4 = bindingsAt(n.c4, r5)
+      val r3 = bindingsAt(n.c3, r4)
+      val r2 = bindingsAt(n.c2, r3)
+      val r1 = bindingsAt(n.c1, r2)
+      val r0 = bindingsAt(n.c0, r1)
+      ghostExpr({
+        lemmaFlatConcat(NTrie.toList(n.c0), NTrie.toList(n.c1) ++ (NTrie.toList(n.c2) ++ (NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c1), NTrie.toList(n.c2) ++ (NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c2), NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c3), NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c4), NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c5), NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c6), NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c7), NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c8), NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c9), NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c10), NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c11), NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c12), NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))), acc)
+        lemmaFlatConcat(NTrie.toList(n.c13), NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)), acc)
+        lemmaFlatConcat(NTrie.toList(n.c14), NTrie.toList(n.c15), acc)
+      })
+      r0
+    }
+  }.ensuring(res => res == flat(NTrie.toList(t), acc))
+
+  @ghost
+  def bucketsSize[K, V](l: List[(Long, List[(K, V)])]): BigInt = {
+    decreases(l)
+    l match {
+      case Cons((_, b), tl) => b.size + bucketsSize(tl)
+      case Nil() => BigInt(0)
+    }
+  }
+
+  @ghost
+  def lemmaBucketsSizeConcat[K, V](l1: List[(Long, List[(K, V)])], l2: List[(Long, List[(K, V)])]): Unit = {
+    decreases(l1)
+    l1 match {
+      case Cons(_, t) => lemmaBucketsSizeConcat(t, l2)
+      case Nil() => ()
+    }
+  }.ensuring(_ => bucketsSize(l1 ++ l2) == bucketsSize(l1) + bucketsSize(l2))
+
+  /** The number of bindings in the buckets of `t`. */
+  def sizeAt[K, V](t: NTrie[List[(K, V)]]): BigInt = {
+    t match {
+      case NEmpty() => BigInt(0)
+      case NLeaf(_, b) => b.size
+      case n: NNode[List[(K, V)]] =>
+      val s15 = sizeAt(n.c15)
+      val s14 = sizeAt(n.c14) + s15
+      val s13 = sizeAt(n.c13) + s14
+      val s12 = sizeAt(n.c12) + s13
+      val s11 = sizeAt(n.c11) + s12
+      val s10 = sizeAt(n.c10) + s11
+      val s9 = sizeAt(n.c9) + s10
+      val s8 = sizeAt(n.c8) + s9
+      val s7 = sizeAt(n.c7) + s8
+      val s6 = sizeAt(n.c6) + s7
+      val s5 = sizeAt(n.c5) + s6
+      val s4 = sizeAt(n.c4) + s5
+      val s3 = sizeAt(n.c3) + s4
+      val s2 = sizeAt(n.c2) + s3
+      val s1 = sizeAt(n.c1) + s2
+      val s0 = sizeAt(n.c0) + s1
+      ghostExpr({
+        lemmaBucketsSizeConcat(NTrie.toList(n.c0), NTrie.toList(n.c1) ++ (NTrie.toList(n.c2) ++ (NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c1), NTrie.toList(n.c2) ++ (NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c2), NTrie.toList(n.c3) ++ (NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c3), NTrie.toList(n.c4) ++ (NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c4), NTrie.toList(n.c5) ++ (NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c5), NTrie.toList(n.c6) ++ (NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c6), NTrie.toList(n.c7) ++ (NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c7), NTrie.toList(n.c8) ++ (NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c8), NTrie.toList(n.c9) ++ (NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c9), NTrie.toList(n.c10) ++ (NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c10), NTrie.toList(n.c11) ++ (NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c11), NTrie.toList(n.c12) ++ (NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c12), NTrie.toList(n.c13) ++ (NTrie.toList(n.c14) ++ (NTrie.toList(n.c15))))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c13), NTrie.toList(n.c14) ++ (NTrie.toList(n.c15)))
+        lemmaBucketsSizeConcat(NTrie.toList(n.c14), NTrie.toList(n.c15))
+      })
+      s0
+    }
+  }.ensuring(res => res == bucketsSize(NTrie.toList(t)))
+
+  @ghost
+  def lemmaRevAppSize[K, V](b: List[(K, V)], acc: List[(K, V)]): Unit = {
+    decreases(b)
+    b match {
+      case Cons(p, t) => lemmaRevAppSize(t, Cons(p, acc))
+      case Nil() => ()
+    }
+  }.ensuring(_ => revApp(b, acc).size == b.size + acc.size)
+
+  @ghost
+  def lemmaFlatSize[K, V](l: List[(Long, List[(K, V)])], acc: List[(K, V)]): Unit = {
+    decreases(l)
+    l match {
+      case Cons((_, b), tl) =>
+        lemmaFlatSize(tl, acc)
+        lemmaRevAppSize(b, flat(tl, acc))
+      case Nil() => ()
+    }
+  }.ensuring(_ => flat(l, acc).size == bucketsSize(l) + acc.size)
+
+  /** Whether no key of `b` is in `acc`. */
+  @ghost
+  def noneIn[K, V](b: List[(K, V)], acc: ListMap[K, V]): Boolean = {
+    decreases(b)
+    b match {
+      case Cons(p, t) => !acc.contains(p._1) && noneIn(t, acc)
+      case Nil() => true
+    }
+  }
+
+  /** Adding the bindings of a bucket whose keys are new prepends them, in reverse. */
+  @ghost
+  def lemmaAddBucket[K, V](b: List[(K, V)], acc: ListMap[K, V]): Unit = {
+    require(noDuplicateKeys(b) && noneIn(b, acc))
+    decreases(b)
+    b match {
+      case Cons((k, v), t) =>
+        check(!acc.contains(k) && noneIn(t, acc) && !MutableHashMap.containsKey(t, k) && noDuplicateKeys(t))
+        check((acc + (k, v)).toList == Cons((k, v), acc.toList))
+        lemmaAddStillNotContains(t, acc, k, v)
+        lemmaAddBucket(t, acc + (k, v))
+      case Nil() => ()
+    }
+  }.ensuring(_ => addToMapMapFromBucket(b, acc).toList == revApp(b, acc.toList))
+
+  @ghost
+  def lemmaAddStillNotContains[K, V](t: List[(K, V)], acc: ListMap[K, V], k: K, v: V): Unit = {
+    require(noneIn(t, acc) && !MutableHashMap.containsKey(t, k))
+    decreases(t)
+    t match {
+      case Cons(p, tl) =>
+        check(p._1 != k && !acc.contains(p._1))
+        ListMapLemmas.addStillNotContains(acc, k, v, p._1)
+        lemmaAddStillNotContains(tl, acc, k, v)
+      case Nil() => ()
+    }
+  }.ensuring(_ => noneIn(t, acc + (k, v)))
+
+  /** The keys of a bucket of hash `h` are not in the map of buckets of other hashes. */
+  @ghost
+  def lemmaBucketNotInTail[K, V](b: List[(K, V)], h: Long, tl: List[(Long, List[(K, V)])], hashF: Hashable[K]): Unit = {
+    require(TupleListOps.isStrictlySorted(tl) && tl.forall((k, v) => noDuplicateKeys(v)))
+    require(allKeysSameHashInMap(ListLongMap(tl), hashF) && allKeysSameHash(b, h, hashF))
+    require(!TupleListOps.containsKey(tl, h))
+    decreases(b)
+    b match {
+      case Cons(p, t) =>
+        check(hashF.hash(p._1) == h && allKeysSameHash(t, h, hashF))
+        if (extractMap(tl).contains(p._1)) {
+          lemmaInGenMapThenLongMapContainsHash(ListLongMap(tl), p._1, hashF)
+          check(TupleListOps.containsKey(tl, hashF.hash(p._1)))
+          check(false)
+        }
+        lemmaBucketNotInTail(t, h, tl, hashF)
+      case Nil() => ()
+    }
+  }.ensuring(_ => noneIn(b, extractMap(tl)))
+
+  /** `extractMap` lists the bindings of the buckets, each in reverse. */
+  @ghost
+  def lemmaExtractMapFlat[K, V](l: List[(Long, List[(K, V)])], hashF: Hashable[K]): Unit = {
+    require(TupleListOps.isStrictlySorted(l) && l.forall((k, v) => noDuplicateKeys(v)))
+    require(allKeysSameHashInMap(ListLongMap(l), hashF))
+    decreases(l)
+    l match {
+      case Cons((h, b), tl) =>
+        SortedListLemmas.lemmaSortedTail(l)
+        if (tl.nonEmpty) SortedListLemmas.lemmaBelow(tl, h, b)
+        if (TupleListOps.containsKey(tl, h)) TupleListOps.lemmaContainsKeyImpliesGetValueByKeyDefined(tl, h)
+        lemmaExtractMapFlat(tl, hashF)
+        lemmaBucketNotInTail(b, h, tl, hashF)
+        lemmaAddBucket(b, extractMap(tl))
+      case Nil() => ()
+    }
+  }.ensuring(_ => extractMap(l).toList == flat(l, Nil[(K, V)]()))
 
   /** `removePairForKey`, without its precondition, so that the trie can apply it to any bucket. */
   def removeKey[K, V](l: List[(K, V)], key: K): List[(K, V)] = {
