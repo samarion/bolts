@@ -38,131 +38,45 @@ object NTrie {
 
   def child[B](n: NNode[B], i: Long): NTrie[B] = {
     require(0L <= i && i < 16L)
-    if (i < 8L) {
-      if (i < 4L) {
-        if (i < 2L) {
-          if (i < 1L) {
-            n.c0
-          } else {
-            n.c1
-          }
-        } else {
-          if (i < 3L) {
-            n.c2
-          } else {
-            n.c3
-          }
-        }
-      } else {
-        if (i < 6L) {
-          if (i < 5L) {
-            n.c4
-          } else {
-            n.c5
-          }
-        } else {
-          if (i < 7L) {
-            n.c6
-          } else {
-            n.c7
-          }
-        }
-      }
-    } else {
-      if (i < 12L) {
-        if (i < 10L) {
-          if (i < 9L) {
-            n.c8
-          } else {
-            n.c9
-          }
-        } else {
-          if (i < 11L) {
-            n.c10
-          } else {
-            n.c11
-          }
-        }
-      } else {
-        if (i < 14L) {
-          if (i < 13L) {
-            n.c12
-          } else {
-            n.c13
-          }
-        } else {
-          if (i < 15L) {
-            n.c14
-          } else {
-            n.c15
-          }
-        }
-      }
+    i.toInt match {
+      case 0 => n.c0
+      case 1 => n.c1
+      case 2 => n.c2
+      case 3 => n.c3
+      case 4 => n.c4
+      case 5 => n.c5
+      case 6 => n.c6
+      case 7 => n.c7
+      case 8 => n.c8
+      case 9 => n.c9
+      case 10 => n.c10
+      case 11 => n.c11
+      case 12 => n.c12
+      case 13 => n.c13
+      case 14 => n.c14
+      case _ => n.c15
     }
   }
 
   def withChild[B](n: NNode[B], i: Long, c: NTrie[B]): NNode[B] = {
     require(0L <= i && i < 16L)
-    if (i < 8L) {
-      if (i < 4L) {
-        if (i < 2L) {
-          if (i < 1L) {
-            NNode(c, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, c, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          }
-        } else {
-          if (i < 3L) {
-            NNode(n.c0, n.c1, c, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, c, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          }
-        }
-      } else {
-        if (i < 6L) {
-          if (i < 5L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, c, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, c, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          }
-        } else {
-          if (i < 7L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, c, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, c, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          }
-        }
-      }
-    } else {
-      if (i < 12L) {
-        if (i < 10L) {
-          if (i < 9L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, c, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, c, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
-          }
-        } else {
-          if (i < 11L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, c, n.c11, n.c12, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, c, n.c12, n.c13, n.c14, n.c15)
-          }
-        }
-      } else {
-        if (i < 14L) {
-          if (i < 13L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, c, n.c13, n.c14, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, c, n.c14, n.c15)
-          }
-        } else {
-          if (i < 15L) {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, c, n.c15)
-          } else {
-            NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, c)
-          }
-        }
-      }
+    i.toInt match {
+      case 0 => NNode(c, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 1 => NNode(n.c0, c, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 2 => NNode(n.c0, n.c1, c, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 3 => NNode(n.c0, n.c1, n.c2, c, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 4 => NNode(n.c0, n.c1, n.c2, n.c3, c, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 5 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, c, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 6 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, c, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 7 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, c, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 8 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, c, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 9 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, c, n.c10, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 10 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, c, n.c11, n.c12, n.c13, n.c14, n.c15)
+      case 11 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, c, n.c12, n.c13, n.c14, n.c15)
+      case 12 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, c, n.c13, n.c14, n.c15)
+      case 13 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, c, n.c14, n.c15)
+      case 14 => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, c, n.c15)
+      case _ => NNode(n.c0, n.c1, n.c2, n.c3, n.c4, n.c5, n.c6, n.c7, n.c8, n.c9, n.c10, n.c11, n.c12, n.c13, n.c14, c)
     }
   }
 
@@ -637,6 +551,66 @@ object NTrie {
   }.ensuring(res => valid(res, pre, s) && isStrictlySorted(toList(t)) &&
     toList(res) == removeStrictlySorted(toList(t), k))
 
+  /** The trie where the binding of `k` is set to `f` of its current value, or removed where `f` gives `None`. */
+  @ghost
+  def modifiedList[B](l: List[(Long, B)], k: Long, f: Option[B] => Option[B]): List[(Long, B)] = {
+    require(isStrictlySorted(l))
+    f(getValueByKey(l, k)) match {
+      case Some(b) => insertStrictlySorted(l, k, b)
+      case None() => removeStrictlySorted(l, k)
+    }
+  }
+
+  /** As `updatedAt` and `removedAt`, in one pass for a change that depends on the current value. */
+  def modifiedAt[B](t: NTrie[B], k: Long, f: Option[B] => Option[B], @ghost pre: Long, s: Long): NTrie[B] = {
+    require(validPos(s) && aligned(pre, s) && valid(t, pre, s) && inPos(k, pre, s))
+    decreases(s + 4L)
+    ghostExpr(lemmaShape(t, pre, s))
+    t match {
+      case NEmpty() =>
+        f(None[B]()) match {
+          case Some(b) => NLeaf(k, b)
+          case None() => t
+        }
+      case NLeaf(k2, v2) =>
+        if (k == k2) {
+          f(Some(v2)) match {
+            case Some(b) => NLeaf(k, b)
+            case None() => NEmpty[B]()
+          }
+        } else {
+          f(None[B]()) match {
+            case Some(b) => split(k, b, k2, v2, pre, s)
+            case None() => t
+          }
+        }
+      case n: NNode[B] =>
+        val i = idx(k, s)
+        ghostExpr({
+          lemmaToChild(k, pre, s)
+          lemmaValidChild(n, pre, s, i)
+        })
+        val c2 = modifiedAt(child(n, i), k, f, childPre(pre, i, s), s - 4L)
+        val n2 = withChild(n, i, c2)
+        ghostExpr({
+          lemmaValidWithChild(n, pre, s, i, c2)
+          lemmaChildShaped(n, pre, s, i)
+          lemmaGetRest(n, pre, s, k, 0L)
+          lemmaToListRest(n)
+          lemmaToListRest(n2)
+          f(getValueByKey(toList(child(n, i)), k)) match {
+            case Some(b) => lemmaUpdRest(n, c2, pre, s, k, b, 0L)
+            case None() => lemmaRemRest(n, c2, pre, s, k, 0L)
+          }
+        })
+        if (c2.isEmpty && isEmptyNode(n2)) {
+          ghostExpr(lemmaEmptyNode(n2))
+          NEmpty[B]()
+        } else n2
+    }
+  }.ensuring(res => valid(res, pre, s) && isStrictlySorted(toList(t)) &&
+    toList(res) == modifiedList(toList(t), k, f))
+
   // ----------- Operations at the root -----------------------------------------
 
   @ghost
@@ -661,6 +635,12 @@ object NTrie {
     removedAt(t, k, 0L, 60L)
   }.ensuring(res => validRoot(res) && isStrictlySorted(toList(t)) &&
     toList(res) == removeStrictlySorted(toList(t), k))
+
+  def modified[B](t: NTrie[B], k: Long, f: Option[B] => Option[B]): NTrie[B] = {
+    require(validRoot(t))
+    ghostExpr(lemmaRoot(k))
+    modifiedAt(t, k, f, 0L, 60L)
+  }.ensuring(res => validRoot(res) && isStrictlySorted(toList(t)) && toList(res) == modifiedList(toList(t), k, f))
 
   @ghost
   def lemmaSorted[B](t: NTrie[B]): Unit = {
