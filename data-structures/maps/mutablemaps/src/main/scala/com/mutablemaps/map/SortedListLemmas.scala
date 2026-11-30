@@ -131,4 +131,39 @@ object SortedListLemmas {
     getValueByKey(l1 ++ l2, k) == getValueByKey(l2, k) &&
     removeStrictlySorted(l1 ++ l2, k) == l1 ++ removeStrictlySorted(l2, k) &&
     insertStrictlySorted(l1 ++ l2, k, v) == l1 ++ insertStrictlySorted(l2, k, v))
+
+  /** As lemmaLo, for lookups and removals. */
+  @ghost
+  def lemmaLoGR[B](l1: List[(Long, B)], l2: List[(Long, B)], k: Long): Unit = {
+    require(isStrictlySorted(l1) && isStrictlySorted(l2) && isStrictlySorted(l1 ++ l2))
+    require(l2.nonEmpty && k < l2.head._1)
+    decreases(l1)
+    l1 match {
+      case Cons(h, t) =>
+        lemmaSortedTail(l1)
+        lemmaSortedTail(l1 ++ l2)
+        lemmaLoGR(t, l2, k)
+      case Nil() => lemmaBelow(l2, k, l2.head._2)
+    }
+  }.ensuring(_ =>
+    getValueByKey(l1 ++ l2, k) == getValueByKey(l1, k) &&
+    removeStrictlySorted(l1 ++ l2, k) == removeStrictlySorted(l1, k) ++ l2)
+
+  /** As lemmaHi, for lookups and removals. */
+  @ghost
+  def lemmaHiGR[B](l1: List[(Long, B)], l2: List[(Long, B)], k: Long): Unit = {
+    require(isStrictlySorted(l1) && isStrictlySorted(l2) && isStrictlySorted(l1 ++ l2))
+    require(l1.nonEmpty && l1.last._1 < k)
+    decreases(l1)
+    l1 match {
+      case Cons(h, Nil()) => ()
+      case Cons(h, t) =>
+        lemmaSortedTail(l1)
+        lemmaSortedTail(l1 ++ l2)
+        lemmaLastAboveHead(l1)
+        lemmaHiGR(t, l2, k)
+    }
+  }.ensuring(_ =>
+    getValueByKey(l1 ++ l2, k) == getValueByKey(l2, k) &&
+    removeStrictlySorted(l1 ++ l2, k) == l1 ++ removeStrictlySorted(l2, k))
 }

@@ -12,25 +12,26 @@ import stainless.proof.check
 // import com.stainless.OptimisedChecks.*
 // import Predef.{assert => _, Ensuring => _, require => _}
 // END imports for benchmarking ---------------------------------------------
+import stainless.math.wrapping
 import MutableHashMap._
 
-/** A persistent hash map: a Patricia trie on the hashes of the keys, whose leaves hold the bindings of the keys
-  * that share a hash. Its specification is `map`, the `ListMap` of its bindings, as for `MutableHashMap`, whose
+/** A persistent hash map: a trie on the hashes of the keys (`NTrie`), whose leaves hold the bindings of the keys
+  * that share a hash. `empty` mixes the hashes it is given (`MixedHash`), so that the trie stays shallow. Its specification is `map`, the `ListMap` of its bindings, as for `MutableHashMap`, whose
   * lemmas about buckets it reuses: its trie plays the role of the `LongMap` of buckets.
   */
-case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
+case class HashTrieMap[K, V](root: NTrie[List[(K, V)]], hashF: Hashable[K]) {
 
   @ghost
   def valid: Boolean =
-    LongTrie.valid(root) && TupleListOps.isStrictlySorted(LongTrie.toList(root)) &&
-    LongTrie.toList(root).forall((k, v) => noDuplicateKeys(v)) &&
-    allKeysSameHashInMap(ListLongMap(LongTrie.toList(root)), hashF)
+    NTrie.validRoot(root) && TupleListOps.isStrictlySorted(NTrie.toList(root)) &&
+    NTrie.toList(root).forall((k, v) => noDuplicateKeys(v)) &&
+    allKeysSameHashInMap(ListLongMap(NTrie.toList(root)), hashF)
 
   /** The buckets, by hash. */
   @ghost
   def lm: ListLongMap[List[(K, V)]] = {
     require(valid)
-    ListLongMap(LongTrie.toList(root))
+    ListLongMap(NTrie.toList(root))
   }
 
   @ghost
@@ -55,7 +56,7 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         check(false)
       }
     })
-    LongTrie.get(root, hash) match {
+    NTrie.get(root, hash) match {
       case Some(bucket) => getPair(bucket, key).isDefined
       case None() => false
     }
@@ -78,7 +79,7 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         check(false)
       }
     })
-    LongTrie.get(root, hash) match {
+    NTrie.get(root, hash) match {
       case Some(bucket) => getPair(bucket, key) match {
         case Some(p) => Some(p._2)
         case None() => None[V]()
@@ -97,7 +98,7 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         ListSpecs.forallContained(lm.toList, (k, v) => noDuplicateKeys(v), (hash, lm.apply(hash)))
       }
     })
-    val current = LongTrie.get(root, hash)
+    val current = NTrie.get(root, hash)
     val contained = current match {
       case Some(bucket) => getPair(bucket, key).isDefined
       case None() => false
@@ -107,7 +108,7 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         if (contained) Cons((key, v), removePairForKey(bucket, key)) else Cons((key, v), bucket)
       case None() => Cons((key, v), Nil[(K, V)]())
     }
-    val res = HashTrieMap(LongTrie.updated(root, hash, newBucket), hashF)
+    val res = HashTrieMap(NTrie.updated(root, hash, newBucket), hashF)
 
     ghostExpr({
       @ghost val oldMap = map
@@ -149,7 +150,7 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
         ListSpecs.forallContained(lm.toList, (k, v) => noDuplicateKeys(v), (hash, lm.apply(hash)))
       }
     })
-    val current = LongTrie.get(root, hash)
+    val current = NTrie.get(root, hash)
     val contained = current match {
       case Some(bucket) => getPair(bucket, key).isDefined
       case None() => false
@@ -165,8 +166,8 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
       val newBucket = removePairForKey(currentBucket, key)
       // A bucket left empty is removed from the trie
       val res = newBucket match {
-        case Nil() => HashTrieMap(LongTrie.removed(root, hash), hashF)
-        case _ => HashTrieMap(LongTrie.updated(root, hash, newBucket), hashF)
+        case Nil() => HashTrieMap(NTrie.removed(root, hash), hashF)
+        case _ => HashTrieMap(NTrie.updated(root, hash, newBucket), hashF)
       }
       ghostExpr({
         @ghost val oldMap = map
@@ -195,10 +196,28 @@ case class HashTrieMap[K, V](root: LongTrie[List[(K, V)]], hashF: Hashable[K]) {
   }.ensuring(res => res.valid && res.map.eq(map - key))
 }
 
+/** A hash whose bits are spread by a bijection, the finalizer of MurmurHash3: keys of different hashes keep
+  * different mixed hashes, and nearby hashes get unrelated ones.
+  */
+case class MixedHash[K](underlying: Hashable[K]) extends Hashable[K] {
+  @pure
+  def hash(k: K): Long = MixedHash.mix(underlying.hash(k))
+}
+
+object MixedHash {
+  def mix(h: Long): Long = {
+    val a = h ^ (h >>> 33)
+    val b = wrapping(a * 0xff51afd7ed558ccdL)
+    val c = b ^ (b >>> 33)
+    val d = wrapping(c * 0xc4ceb9fe1a85ec53L)
+    d ^ (d >>> 33)
+  }
+}
+
 object HashTrieMap {
 
   def empty[K, V](hashF: Hashable[K]): HashTrieMap[K, V] = {
-    HashTrieMap[K, V](Empty[List[(K, V)]](), hashF)
+    HashTrieMap[K, V](NEmpty[List[(K, V)]](), MixedHash(hashF))
   }.ensuring(res => res.valid && res.map == ListMap.empty[K, V])
 
   /** An empty bucket holds no binding, as no bucket. */
